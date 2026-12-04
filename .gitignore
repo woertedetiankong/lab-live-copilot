@@ -1,0 +1,20 @@
+# Python & virtual environments
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Secrets, local TLS keys & private lab bench captures/logs
+.env
+certs/
+lab_runs/
+lab_runs_test/
+*.log
+
+# Node dependencies
+node_modules/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

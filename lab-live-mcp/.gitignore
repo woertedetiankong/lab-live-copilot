@@ -1,0 +1,8 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+certs/
+lab_runs/
+lab_runs_test/
+mcp_app_ui/node_modules/

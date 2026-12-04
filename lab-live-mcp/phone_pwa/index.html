@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lab Live Copilot — Phone Sensor</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --border: #243047;
+      --text: #e5edf7;
+      --muted: #8ea0b8;
+      --accent: #3b82f6;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    header {
+      padding: 8px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .title { font-weight: 700; font-size: 14px; white-space: nowrap; }
+    .badges { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1f2937;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .badge.ok { color: #86efac; border-color: #166534; background: #052e16; }
+    .badge.warn { color: #fde68a; border-color: #854d0e; background: #422006; }
+    .badge.danger { color: #fca5a5; border-color: #991b1b; background: #450a0a; }
+
+    .video-wrap {
+      position: relative;
+      background: #000;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      max-height: 42dvh;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .video-top-overlay {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .video-overlay {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .cam-tools { display: flex; gap: 6px; }
+    .chip-btn {
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+    }
+    .chip-btn.lit {
+      background: rgba(217, 119, 6, 0.9);
+      border-color: #fbbf24;
+      color: #fff;
+    }
+
+    .controls {
+      padding: 8px 10px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr 0.85fr;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .sub-controls {
+      padding: 6px 10px;
+      background: #0f1520;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: #1e293b;
+      color: var(--text);
+      padding: 9px 6px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: #60a5fa; color: #fff; }
+    button.danger { background: #7f1d1d; border-color: var(--danger); color: #fff; }
+    button.active { background: #78350f; border-color: var(--warn); color: #fef3c7; }
+    button.muted-btn { background: #3f1d2b; border-color: #be123c; color: #fecdd3; }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .ptt-bar {
+      display: none;
+      padding: 8px 10px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .ptt-bar.show { display: block; }
+    .ptt-btn {
+      width: 100%;
+      padding: 15px 12px;
+      font-size: 15px;
+      border-radius: 12px;
+      background: #1d4ed8;
+      border: 1px solid #60a5fa;
+      color: #fff;
+      user-select: none;
+      touch-action: none;
+    }
+    .ptt-btn.holding {
+      background: #16a34a;
+      border-color: #4ade80;
+      transform: scale(0.99);
+    }
+
+    .feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.48;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      word-break: break-word;
+    }
+    .msg .meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+      font-weight: 600;
+    }
+    .msg.engineer { border-left: 3px solid var(--accent); }
+    .msg.gemini { border-left: 3px solid var(--ok); }
+    .msg.brain { border-left: 3px solid #a855f7; }
+    .msg.alert { border-left: 3px solid var(--danger); background: #2a1215; }
+
+    .composer {
+      display: none;
+      padding: 8px 10px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .composer.show { display: flex; }
+    input[type="text"] {
+      flex: 1;
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">Lab Live Copilot</div>
+    <div class="badges">
+      <span id="wakeBadge" class="badge" style="display:none;">常亮</span>
+      <span id="wsBadge" class="badge">WS: 离线</span>
+      <span id="liveBadge" class="badge">Live: 待机</span>
+    </div>
+  </header>
+
+  <div class="video-wrap">
+    <video id="preview" autoplay playsinline muted></video>
+    <div class="video-top-overlay">
+      <span id="missionTag" class="badge">未开启盯防</span>
+    </div>
+    <div class="video-overlay">
+      <div class="cam-tools">
+        <button id="torchBtn" class="chip-btn" disabled>🔦 补光</button>
+        <button id="zoomBtn" class="chip-btn" disabled>🔍 1.0x</button>
+      </div>
+      <button id="flipBtn" class="chip-btn">🔄 镜头</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="connectBtn" class="primary">开始连接</button>
+    <button id="hdBtn" disabled>📸 高清抓拍</button>
+    <button id="proactiveBtn" disabled>👁 盯防:关</button>
+    <button id="kbToggleBtn" title="展开/收起文字输入框">⌨️ 文字</button>
+  </div>
+
+  <div class="sub-controls">
+    <button id="muteBtn" style="flex:1;" disabled>🎤 麦克风: 开</button>
+    <button id="pttModeBtn" style="flex:1;" disabled>🗣 模式: 自由对话</button>
+    <button id="ttsBtn" style="flex:0.85;display:none;" class="active" title="文本流模式下用手机本地语音朗读回复">🔊 朗读: 开</button>
+  </div>
+
+  <div id="feed" class="feed"></div>
+
+  <div id="pttBar" class="ptt-bar">
+    <button id="pttHoldBtn" class="ptt-btn">🎙 按住说话（松开结束）</button>
+  </div>
+
+  <div id="composer" class="composer">
+    <input id="cmdInput" type="text" placeholder="输入精确芯片型号或指令发给大脑..." />
+    <button id="sendBrainBtn" class="primary" style="padding:9px 12px;">发大脑</button>
+  </div>
+
+  <canvas id="streamCanvas" style="display:none;"></canvas>
+  <canvas id="hdCanvas" style="display:none;"></canvas>
+  <canvas id="thumbCanvas" style="display:none;"></canvas>
+
+  <script>
+    const preview = document.getElementById('preview');
+    const wakeBadge = document.getElementById('wakeBadge');
+    const wsBadge = document.getElementById('wsBadge');
+    const liveBadge = document.getElementById('liveBadge');
+    const missionTag = document.getElementById('missionTag');
+    const connectBtn = document.getElementById('connectBtn');
+    const hdBtn = document.getElementById('hdBtn');
+    const proactiveBtn = document.getElementById('proactiveBtn');
+    const kbToggleBtn = document.getElementById('kbToggleBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const pttModeBtn = document.getElementById('pttModeBtn');
+    const ttsBtn = document.getElementById('ttsBtn');
+    const pttBar = document.getElementById('pttBar');
+    const pttHoldBtn = document.getElementById('pttHoldBtn');
+    const torchBtn = document.getElementById('torchBtn');
+    const zoomBtn = document.getElementById('zoomBtn');
+    const flipBtn = document.getElementById('flipBtn');
+    const feed = document.getElementById('feed');
+    const composer = document.getElementById('composer');
+    const cmdInput = document.getElementById('cmdInput');
+    const sendBrainBtn = document.getElementById('sendBrainBtn');
+    const streamCanvas = document.getElementById('streamCanvas');
+    const hdCanvas = document.getElementById('hdCanvas');
+    const thumbCanvas = document.getElementById('thumbCanvas');
+
+    let ws = null;
+    let mediaStream = null;
+    let wakeLock = null;
+    let facingMode = 'environment';
+    let videoTimer = null;
+    let heartbeatTimer = null;
+    let reconnectTimer = null;
+    let reconnectAttempt = 0;
+    let manualDisconnect = false;
+    let videoEncodeBusy = false;
+    let hdCaptureBusy = false;
+    let audioCtx = null;
+    let micSource = null;
+    let micWorkletNode = null;
+    let micProcessor = null;
+    let micMuteGain = null;
+    let playCtx = null;
+    let playWorkletNode = null;
+    let playWorkletReady = false;
+    let nextPlayTime = 0;
+    let activeSources = [];
+    let pendingPcmChunks = [];
+    let pendingPcmBytes = 0;
+    let pcmFlushTimer = null;
+
+    let proactiveOn = false;
+    let connected = false;
+    let micMuted = false;
+    let pttMode = false;
+    let pttHolding = false;
+    let torchOn = false;
+    let torchSupported = false;
+    let zoomSupported = false;
+    let zoomMin = 1.0;
+    let zoomMax = 1.0;
+    let currentZoom = 1.0;
+    let currentModel = 'gemini-4-live';
+    let currentThinking = 'MINIMAL';
+    let currentModality = 'AUDIO';
+    let currentLiveMode = 'idle';
+    let localTtsOn = true;
+    const msgElements = new Map();
+
+    function speakLocal(text) {
+      if (!localTtsOn || !text || !('speechSynthesis' in window)) return;
+      try {
+        const clean = String(text).replace(/[*_`#]/g, '').trim();
+        if (!clean) return;
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = /[\u4e00-\u9fa5]/.test(clean) ? 'zh-CN' : 'en-US';
+        utter.rate = 1.08;
+        window.speechSynthesis.speak(utter);
+      } catch {}
+    }
+
+    function cancelLocalSpeech() {
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch {}
+      }
+    }
+
+    function updateModelUI() {
+      const shortName = currentModel.includes('robotics-er-2')
+        ? 'ER2 空间流'
+        : currentModel === 'gemini-4-live'
+          ? 'Gemini 4'
+          : currentModel;
+      const thinkTag = currentThinking && currentThinking !== 'MINIMAL' ? ` · ${currentThinking}` : '';
+      if (currentLiveMode === 'live') {
+        setBadge(liveBadge, `${shortName}${thinkTag}`, 'ok');
+      } else if (currentLiveMode === 'mock') {
+        setBadge(liveBadge, `模拟:${shortName}${thinkTag}`, 'warn');
+      } else {
+        setBadge(liveBadge, `Live: ${currentLiveMode || '待机'}`);
+      }
+      const needLocalTts = currentModality === 'TEXT' || currentLiveMode === 'mock';
+      ttsBtn.style.display = needLocalTts ? 'inline-block' : 'none';
+      proactiveBtn.disabled = !connected || currentModality === 'TEXT';
+      if (currentModality === 'TEXT') {
+        proactiveBtn.textContent = '👁 空间流';
+        proactiveBtn.className = '';
+      }
+    }
+
+    const MAX_FEED_ITEMS = 80;
+
+    function addLog(speaker, text, id = null) {
+      if (id && msgElements.has(id)) {
+        const existing = msgElements.get(id);
+        existing.lastChild.textContent = text;
+        feed.scrollTop = feed.scrollHeight;
+        return;
+      }
+      const div = document.createElement('div');
+      div.className = `msg ${speaker}`;
+      const time = new Date().toLocaleTimeString();
+      div.innerHTML = `<div class="meta">${speaker.toUpperCase()} · ${time}</div><div></div>`;
+      div.lastChild.textContent = text;
+      if (id) {
+        div.dataset.msgId = id;
+        msgElements.set(id, div);
+      }
+      feed.appendChild(div);
+      while (feed.children.length > MAX_FEED_ITEMS) {
+        const oldest = feed.firstElementChild;
+        if (!oldest) break;
+        if (oldest.dataset && oldest.dataset.msgId) {
+          msgElements.delete(oldest.dataset.msgId);
+        }
+        oldest.remove();
+      }
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function setBadge(el, text, cls = '') {
+      el.textContent = text;
+      el.className = `badge ${cls}`.trim();
+    }
+
+    async function acquireWakeLock() {
+      if (!('wakeLock' in navigator)) return;
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeBadge.style.display = 'inline-block';
+        setBadge(wakeBadge, '常亮', 'ok');
+        wakeLock.addEventListener('release', () => {
+          wakeBadge.style.display = 'none';
+        });
+      } catch {
+        wakeBadge.style.display = 'none';
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (wakeLock) {
+        try { await wakeLock.release(); } catch {}
+        wakeLock = null;
+      }
+      wakeBadge.style.display = 'none';
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && connected) {
+        acquireWakeLock();
+      }
+    });
+
+    function getVideoTrack() {
+      return mediaStream ? mediaStream.getVideoTracks()[0] : null;
+    }
+
+    function reportPhoneStatus() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({
+        type: 'phone_state',
+        torch_on: torchOn,
+        torch_supported: torchSupported,
+        zoom: currentZoom,
+        zoom_supported: zoomSupported,
+        mic_muted: micMuted,
+        ptt_mode: pttMode,
+        wake_lock: Boolean(wakeLock),
+      }));
+    }
+
+    function inspectCameraCapabilities() {
+      const track = getVideoTrack();
+      torchSupported = false;
+      zoomSupported = false;
+      torchOn = false;
+      currentZoom = 1.0;
+
+      if (track && typeof track.getCapabilities === 'function') {
+        const caps = track.getCapabilities();
+        if (caps.torch) {
+          torchSupported = true;
+        }
+        if (caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > 1.05) {
+          zoomSupported = true;
+          zoomMin = caps.zoom.min || 1.0;
+          zoomMax = caps.zoom.max;
+          currentZoom = Math.max(zoomMin, 1.0);
+        }
+      }
+      torchBtn.disabled = !torchSupported;
+      torchBtn.className = 'chip-btn';
+      torchBtn.textContent = torchSupported ? '🔦 补光' : '🔦 无灯';
+      zoomBtn.disabled = !zoomSupported;
+      zoomBtn.textContent = `🔍 ${currentZoom.toFixed(1)}x`;
+      reportPhoneStatus();
+    }
+
+    async function setTorch(enabled) {
+      const track = getVideoTrack();
+      if (!track || !torchSupported) return false;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: Boolean(enabled) }] });
+        torchOn = Boolean(enabled);
+        torchBtn.className = torchOn ? 'chip-btn lit' : 'chip-btn';
+        torchBtn.textContent = torchOn ? '🔦 补光:开' : '🔦 补光';
+        reportPhoneStatus();
+        return true;
+      } catch (err) {
+        addLog('system', `补光灯控制失败: ${err.message || err}`);
+        return false;
+      }
+    }
+
+    async function setZoom(targetZoom) {
+      const track = getVideoTrack();
+      if (!track || !zoomSupported) return false;
+      const clamped = Math.max(zoomMin, Math.min(zoomMax, Number(targetZoom) || 1.0));
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: clamped }] });
+        currentZoom = clamped;
+        zoomBtn.textContent = `🔍 ${currentZoom.toFixed(1)}x`;
+        reportPhoneStatus();
+        return true;
+      } catch (err) {
+        addLog('system', `变焦失败: ${err.message || err}`);
+        return false;
+      }
+    }
+
+    async function startCamera() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+      }
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 24, max: 30 }
+        },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1
+        }
+      });
+      preview.srcObject = mediaStream;
+      await preview.play();
+      inspectCameraCapabilities();
+    }
+
+    function downsampleTo16kPCM(float32, inputRate) {
+      const targetRate = 16000;
+      const ratio = inputRate / targetRate;
+      const outLen = Math.max(1, Math.floor(float32.length / ratio));
+      const out = new Int16Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const idx = Math.min(float32.length - 1, Math.floor(i * ratio));
+        const s = Math.max(-1, Math.min(1, float32[idx]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      return out;
+    }
+
+    function shouldTransmitMic() {
+      if (micMuted) return false;
+      if (pttMode && !pttHolding) return false;
+      return true;
+    }
+
+    function sendPcm16Packet(pcm16) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (!shouldTransmitMic()) return;
+      if (ws.bufferedAmount > 65536) return;
+      const packet = new Uint8Array(1 + pcm16.byteLength);
+      packet[0] = 0x01; // 0x01 = 16kHz PCM audio
+      packet.set(new Uint8Array(pcm16.buffer, pcm16.byteOffset, pcm16.byteLength), 1);
+      ws.send(packet.buffer);
+    }
+
+    async function startAudioCapture() {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      micSource = audioCtx.createMediaStreamSource(mediaStream);
+      micMuteGain = audioCtx.createGain();
+      micMuteGain.gain.value = 0;
+
+      if (audioCtx.audioWorklet) {
+        const workletCode = `
+          class Pcm16Worklet extends AudioWorkletProcessor {
+            constructor() {
+              super();
+              this._ratio = sampleRate / 16000;
+              this._acc = 0;
+              this._buf = new Int16Array(1600);
+              this._idx = 0;
+            }
+            process(inputs) {
+              const input = inputs[0] && inputs[0][0];
+              if (!input) return true;
+              for (let i = 0; i < input.length; i++) {
+                this._acc += 1;
+                if (this._acc >= this._ratio) {
+                  this._acc -= this._ratio;
+                  const s = Math.max(-1, Math.min(1, input[i]));
+                  this._buf[this._idx++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+                  if (this._idx >= this._buf.length) {
+                    this.port.postMessage(this._buf.buffer, [this._buf.buffer]);
+                    this._buf = new Int16Array(1600);
+                    this._idx = 0;
+                  }
+                }
+              }
+              return true;
+            }
+          }
+          registerProcessor('pcm16-worklet', Pcm16Worklet);
+        `;
+        const blobUrl = URL.createObjectURL(new Blob([workletCode], { type: 'application/javascript' }));
+        try {
+          await audioCtx.audioWorklet.addModule(blobUrl);
+          micWorkletNode = new AudioWorkletNode(audioCtx, 'pcm16-worklet');
+          micWorkletNode.port.onmessage = (ev) => sendPcm16Packet(new Int16Array(ev.data));
+          micSource.connect(micWorkletNode);
+          micWorkletNode.connect(micMuteGain);
+          micMuteGain.connect(audioCtx.destination);
+          URL.revokeObjectURL(blobUrl);
+          return;
+        } catch {
+          URL.revokeObjectURL(blobUrl);
+        }
+      }
+
+      micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+      micProcessor.onaudioprocess = (e) => {
+        const pcm16 = downsampleTo16kPCM(e.inputBuffer.getChannelData(0), audioCtx.sampleRate);
+        sendPcm16Packet(pcm16);
+      };
+      micSource.connect(micProcessor);
+      micProcessor.connect(micMuteGain);
+      micMuteGain.connect(audioCtx.destination);
+    }
+
+    async function ensurePlayCtx() {
+      if (!playCtx) {
+        playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+        nextPlayTime = playCtx.currentTime;
+        playWorkletReady = false;
+        if (playCtx.audioWorklet) {
+          const playerWorkletCode = `
+            class Pcm24kPlayerWorklet extends AudioWorkletProcessor {
+              constructor() {
+                super();
+                this._cap = 24000 * 6; // 6-second ring buffer @ 24kHz
+                this._ring = new Float32Array(this._cap);
+                this._r = 0;
+                this._w = 0;
+                this._avail = 0;
+                this._primed = false;
+                this._primeTarget = 2880; // 120ms jitter cushion on burst start
+                this._step = 24000 / sampleRate;
+                this._frac = 0;
+                this._fade = 0;
+                this._waitSec = 0;
+                this.port.onmessage = (ev) => {
+                  const d = ev.data;
+                  if (d === 'clear') {
+                    this._r = 0;
+                    this._w = 0;
+                    this._avail = 0;
+                    this._primed = false;
+                    this._frac = 0;
+                    this._fade = 0;
+                    this._waitSec = 0;
+                    return;
+                  }
+                  if (d instanceof ArrayBuffer) {
+                    const pcm16 = new Int16Array(d);
+                    const n = pcm16.length;
+                    for (let i = 0; i < n; i++) {
+                      if (this._avail >= this._cap - 1) {
+                        this._r = (this._r + 1) % this._cap;
+                        this._avail--;
+                      }
+                      this._ring[this._w] = pcm16[i] / 32768;
+                      this._w = (this._w + 1) % this._cap;
+                      this._avail++;
+                    }
+                    if (!this._primed && this._avail >= this._primeTarget) {
+                      this._primed = true;
+                      this._waitSec = 0;
+                      this._fade = 48; // 2ms click-free fade-in
+                    }
+                  }
+                };
+              }
+              process(inputs, outputs) {
+                const out = outputs[0] && outputs[0][0];
+                if (!out) return true;
+                if (!this._primed) {
+                  if (this._avail >= 2) {
+                    this._waitSec += out.length / sampleRate;
+                    if (this._waitSec >= 0.09) {
+                      this._primed = true;
+                      this._waitSec = 0;
+                      this._fade = 48;
+                    }
+                  } else {
+                    this._waitSec = 0;
+                  }
+                }
+                if (!this._primed) {
+                  out.fill(0);
+                  return true;
+                }
+                const step = this._step;
+                for (let i = 0; i < out.length; i++) {
+                  if (this._avail < 2) {
+                    this._primed = false;
+                    out.fill(0, i);
+                    return true;
+                  }
+                  const idx0 = this._r;
+                  const idx1 = (this._r + 1) % this._cap;
+                  const s = this._ring[idx0] + (this._ring[idx1] - this._ring[idx0]) * this._frac;
+                  let sample = s;
+                  if (this._fade > 0) {
+                    sample *= (49 - this._fade) / 48;
+                    this._fade--;
+                  }
+                  out[i] = sample;
+                  this._frac += step;
+                  const adv = Math.floor(this._frac);
+                  if (adv > 0) {
+                    this._frac -= adv;
+                    const take = Math.min(adv, this._avail);
+                    this._r = (this._r + take) % this._cap;
+                    this._avail -= take;
+                  }
+                }
+                return true;
+              }
+            }
+            registerProcessor('pcm24k-player', Pcm24kPlayerWorklet);
+          `;
+          const blobUrl = URL.createObjectURL(new Blob([playerWorkletCode], { type: 'application/javascript' }));
+          try {
+            await playCtx.audioWorklet.addModule(blobUrl);
+            playWorkletNode = new AudioWorkletNode(playCtx, 'pcm24k-player');
+            playWorkletNode.connect(playCtx.destination);
+            playWorkletReady = true;
+          } catch {
+            playWorkletNode = null;
+            playWorkletReady = false;
+          } finally {
+            URL.revokeObjectURL(blobUrl);
+          }
+        }
+      }
+      if (playCtx.state === 'suspended') {
+        try { await playCtx.resume(); } catch {}
+      }
+    }
+
+    function flushPcmPlayback() {
+      if (pcmFlushTimer) {
+        clearTimeout(pcmFlushTimer);
+        pcmFlushTimer = null;
+      }
+      if (!pendingPcmBytes || !playCtx) return;
+      const merged = new Uint8Array(pendingPcmBytes);
+      let offset = 0;
+      for (const chunk of pendingPcmChunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      pendingPcmChunks = [];
+      pendingPcmBytes = 0;
+
+      const sampleCount = Math.floor(merged.byteLength / 2);
+      if (!sampleCount) return;
+      const pcm16 = new Int16Array(merged.buffer, 0, sampleCount);
+      const buffer = playCtx.createBuffer(1, sampleCount, 24000);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        channel[i] = pcm16[i] / 32768;
+      }
+      const src = playCtx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(playCtx.destination);
+      src.onended = () => {
+        const idx = activeSources.indexOf(src);
+        if (idx >= 0) activeSources.splice(idx, 1);
+      };
+      activeSources.push(src);
+
+      const now = playCtx.currentTime;
+      const startAt = nextPlayTime < now ? now + 0.14 : nextPlayTime;
+      src.start(startAt);
+      nextPlayTime = startAt + buffer.duration;
+    }
+
+    function playPcm24k(arrayBuffer) {
+      if (!arrayBuffer || !arrayBuffer.byteLength) return;
+      if (playWorkletReady && playWorkletNode) {
+        // Zero-copy transfer directly to the off-main-thread AudioWorklet ring buffer!
+        playWorkletNode.port.postMessage(arrayBuffer, [arrayBuffer]);
+        return;
+      }
+      const bytes = new Uint8Array(arrayBuffer);
+      pendingPcmChunks.push(bytes);
+      pendingPcmBytes += bytes.byteLength;
+      if (pendingPcmBytes >= 4800) {
+        flushPcmPlayback();
+      } else if (!pcmFlushTimer) {
+        pcmFlushTimer = setTimeout(flushPcmPlayback, 55);
+      }
+    }
+
+    function clearPlaybackQueue() {
+      if (playWorkletReady && playWorkletNode) {
+        try { playWorkletNode.port.postMessage('clear'); } catch {}
+      }
+      if (pcmFlushTimer) {
+        clearTimeout(pcmFlushTimer);
+        pcmFlushTimer = null;
+      }
+      pendingPcmChunks = [];
+      pendingPcmBytes = 0;
+      for (const src of activeSources) {
+        try { src.stop(); } catch {}
+      }
+      activeSources = [];
+      if (playCtx) {
+        nextPlayTime = playCtx.currentTime;
+      }
+    }
+
+    function startVideoStreaming() {
+      if (videoTimer) clearInterval(videoTimer);
+      videoTimer = setInterval(() => {
+        if (videoEncodeBusy || hdCaptureBusy) return;
+        if (!ws || ws.readyState !== WebSocket.OPEN || !preview.videoWidth) return;
+        if (ws.bufferedAmount > 96000) return;
+        videoEncodeBusy = true;
+        const maxW = 448;
+        const scale = Math.min(1, maxW / preview.videoWidth);
+        const w = Math.round(preview.videoWidth * scale);
+        const h = Math.round(preview.videoHeight * scale);
+        if (streamCanvas.width !== w) streamCanvas.width = w;
+        if (streamCanvas.height !== h) streamCanvas.height = h;
+        const ctx = streamCanvas.getContext('2d');
+        ctx.drawImage(preview, 0, 0, w, h);
+        streamCanvas.toBlob(async (blob) => {
+          try {
+            if (!blob || !ws || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 96000) return;
+            const buf = await blob.arrayBuffer();
+            const packet = new Uint8Array(1 + buf.byteLength);
+            packet[0] = 0x02; // 0x02 = 1fps JPEG video frame
+            packet.set(new Uint8Array(buf), 1);
+            ws.send(packet.buffer);
+          } finally {
+            videoEncodeBusy = false;
+          }
+        }, 'image/jpeg', 0.5);
+      }, 1000);
+    }
+
+    async function captureHD(label = 'manual', requestId = null) {
+      if (!preview.videoWidth) {
+        addLog('system', '请先开启摄像头后再抓拍高清图。');
+        return null;
+      }
+      hdCaptureBusy = true;
+      try {
+        hdCanvas.width = preview.videoWidth;
+        hdCanvas.height = preview.videoHeight;
+        const ctx = hdCanvas.getContext('2d');
+        ctx.drawImage(preview, 0, 0, hdCanvas.width, hdCanvas.height);
+
+        // Generate a tiny (~12 KB) thumbnail locally so the side pane previews even 4K captures instantly
+        const thumbW = Math.min(320, hdCanvas.width);
+        const thumbH = Math.max(1, Math.round(hdCanvas.height * (thumbW / hdCanvas.width)));
+        thumbCanvas.width = thumbW;
+        thumbCanvas.height = thumbH;
+        thumbCanvas.getContext('2d').drawImage(hdCanvas, 0, 0, thumbW, thumbH);
+        const thumbDataUri = thumbCanvas.toDataURL('image/jpeg', 0.65);
+
+        const blob = await new Promise((resolve) => hdCanvas.toBlob(resolve, 'image/jpeg', 0.92));
+        const form = new FormData();
+        form.append('file', blob, `${label}.jpg`);
+        form.append('label', label);
+        form.append('width', String(hdCanvas.width));
+        form.append('height', String(hdCanvas.height));
+        form.append('thumbnail_data_uri', thumbDataUri);
+        if (requestId) form.append('request_id', requestId);
+
+        const res = await fetch('/api/captures', { method: 'POST', body: form });
+        const data = await res.json();
+        addLog('system', `📸 已保存高清原图 (${hdCanvas.width}×${hdCanvas.height})`);
+        return data.file_path;
+      } finally {
+        hdCaptureBusy = false;
+      }
+    }
+
+    function stopHeartbeat() {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    }
+
+    function startHeartbeat() {
+      stopHeartbeat();
+      heartbeatTimer = setInterval(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+        }
+      }, 15000);
+    }
+
+    function openWebSocket() {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws/phone`);
+      ws.binaryType = 'arraybuffer';
+
+      ws.onopen = async () => {
+        const isReconnect = reconnectAttempt > 0;
+        reconnectAttempt = 0;
+        connected = true;
+        setBadge(wsBadge, 'WS: 已连', 'ok');
+        connectBtn.textContent = '停止连接';
+        connectBtn.className = 'danger';
+        hdBtn.disabled = false;
+        proactiveBtn.disabled = currentModality === 'TEXT';
+        muteBtn.disabled = false;
+        pttModeBtn.disabled = false;
+        await ensurePlayCtx();
+        if (!audioCtx) {
+          await startAudioCapture();
+        }
+        if (!videoTimer) {
+          startVideoStreaming();
+        }
+        startHeartbeat();
+        reportPhoneStatus();
+        addLog('system', isReconnect ? '✅ Wi-Fi 网络恢复，已自动重连 Lab Bridge。' : '已连接到本地 Lab Bridge，实时音视频流与屏幕常亮已启动。');
+      };
+
+      ws.onmessage = async (ev) => {
+        if (ev.data instanceof ArrayBuffer) {
+          playPcm24k(ev.data);
+          return;
+        }
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'pong') return;
+        if (msg.type === 'status') {
+          if (msg.model) currentModel = msg.model;
+          if (msg.thinking_level) currentThinking = String(msg.thinking_level).toUpperCase();
+          if (msg.output_modality) currentModality = String(msg.output_modality).toUpperCase();
+          if (msg.live_mode) currentLiveMode = msg.live_mode;
+          updateModelUI();
+
+          if (typeof msg.proactive_video === 'boolean' && currentModality !== 'TEXT') {
+            proactiveOn = msg.proactive_video;
+            proactiveBtn.textContent = proactiveOn ? '👁 盯防:开' : '👁 盯防:关';
+            proactiveBtn.className = proactiveOn ? 'active' : '';
+          }
+          if (msg.current_mission !== undefined) {
+            missionTag.textContent = msg.current_mission ? `盯防中: ${msg.current_mission}` : '未开启盯防';
+            missionTag.className = msg.current_mission ? 'badge warn' : 'badge';
+          }
+        } else if (msg.type === 'transcript') {
+          addLog(msg.speaker, msg.text, msg.id || null);
+        } else if (msg.type === 'transcript_complete') {
+          if (msg.modality === 'TEXT' && msg.text) {
+            speakLocal(msg.text);
+          }
+        } else if (msg.type === 'speak_text') {
+          if ((msg.output_modality === 'TEXT' || currentModality === 'TEXT' || currentLiveMode === 'mock') && msg.text) {
+            speakLocal(msg.text);
+          }
+        } else if (msg.type === 'interrupted') {
+          clearPlaybackQueue();
+          cancelLocalSpeech();
+        } else if (msg.type === 'capture_hd') {
+          await captureHD(msg.label || 'brain_req', msg.request_id || null);
+        } else if (msg.type === 'camera_control') {
+          if (typeof msg.torch === 'boolean') await setTorch(msg.torch);
+          if (typeof msg.zoom === 'number') await setZoom(msg.zoom);
+        } else if (msg.type === 'new_run') {
+          feed.innerHTML = '';
+          msgElements.clear();
+          clearPlaybackQueue();
+          cancelLocalSpeech();
+          proactiveOn = false;
+          if (currentModality !== 'TEXT') {
+            proactiveBtn.textContent = '👁 盯防:关';
+            proactiveBtn.className = '';
+          }
+          missionTag.textContent = '未开启盯防';
+          missionTag.className = 'badge';
+          addLog('system', `🆕 已开启新实验 ${msg.run_id}（旧记录已安全保留在电脑硬盘）`);
+        } else if (msg.type === 'alert') {
+          addLog('alert', `[${msg.severity}] ${msg.observation}`);
+          if (currentModality === 'TEXT') speakLocal(`告警：${msg.observation}`);
+        } else if (msg.type === 'dispatch_ack') {
+          addLog('system', `已转交 Antigravity 大脑 (#${msg.id}): ${msg.summary}`);
+        }
+      };
+
+      ws.onclose = () => {
+        stopHeartbeat();
+        if (manualDisconnect) {
+          disconnectAll(true);
+          return;
+        }
+        // Unexpected Wi-Fi drop: keep camera/mic/wakeLock alive and auto-reconnect with backoff!
+        if (reconnectAttempt < 6) {
+          reconnectAttempt++;
+          const delayMs = Math.min(6000, 1000 * Math.pow(1.7, reconnectAttempt - 1));
+          setBadge(wsBadge, `WS: 重连(${reconnectAttempt})`, 'warn');
+          setBadge(liveBadge, 'Live: 等待重连', 'warn');
+          reconnectTimer = setTimeout(() => {
+            if (!manualDisconnect) openWebSocket();
+          }, delayMs);
+        } else {
+          addLog('alert', 'Wi-Fi 多次重连失败，已停止连接。请确认局域网状态后重新点击“开始连接”。');
+          disconnectAll(true);
+        }
+      };
+    }
+
+    async function connectAll() {
+      try {
+        manualDisconnect = false;
+        reconnectAttempt = 0;
+        await startCamera();
+        await acquireWakeLock();
+        await ensurePlayCtx();
+        openWebSocket();
+      } catch (err) {
+        addLog('alert', `启动失败: ${err.message || err}`);
+      }
+    }
+
+    function disconnectAll(isManual = true) {
+      manualDisconnect = isManual;
+      connected = false;
+      stopHeartbeat();
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      releaseWakeLock();
+      if (videoTimer) clearInterval(videoTimer);
+      videoTimer = null;
+      videoEncodeBusy = false;
+      if (micWorkletNode) micWorkletNode.disconnect();
+      micWorkletNode = null;
+      if (micProcessor) micProcessor.disconnect();
+      micProcessor = null;
+      if (micSource) micSource.disconnect();
+      micSource = null;
+      if (micMuteGain) micMuteGain.disconnect();
+      micMuteGain = null;
+      if (audioCtx) audioCtx.close().catch(() => {});
+      audioCtx = null;
+      clearPlaybackQueue();
+      cancelLocalSpeech();
+      currentLiveMode = 'idle';
+      if (playWorkletNode) {
+        try { playWorkletNode.disconnect(); } catch {}
+        playWorkletNode = null;
+      }
+      playWorkletReady = false;
+      if (playCtx) {
+        playCtx.close().catch(() => {});
+        playCtx = null;
+      }
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        ws.close();
+      }
+      ws = null;
+      setBadge(wsBadge, 'WS: 离线');
+      setBadge(liveBadge, 'Live: 待机');
+      connectBtn.textContent = '开始连接';
+      connectBtn.className = 'primary';
+      hdBtn.disabled = true;
+      proactiveBtn.disabled = true;
+      muteBtn.disabled = true;
+      pttModeBtn.disabled = true;
+    }
+
+    connectBtn.onclick = () => (connected || reconnectTimer ? disconnectAll(true) : connectAll());
+    hdBtn.onclick = () => captureHD('manual');
+    proactiveBtn.onclick = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      proactiveOn = !proactiveOn;
+      ws.send(JSON.stringify({ type: 'toggle_proactive', enabled: proactiveOn }));
+    };
+    kbToggleBtn.onclick = () => {
+      const open = composer.classList.toggle('show');
+      kbToggleBtn.className = open ? 'active' : '';
+      if (open) cmdInput.focus();
+    };
+    muteBtn.onclick = () => {
+      micMuted = !micMuted;
+      muteBtn.textContent = micMuted ? '🔇 已静音' : '🎤 麦克风: 开';
+      muteBtn.className = micMuted ? 'muted-btn' : '';
+      if (micMuted && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'audio_end' }));
+      }
+      reportPhoneStatus();
+    };
+    pttModeBtn.onclick = () => {
+      pttMode = !pttMode;
+      pttModeBtn.textContent = pttMode ? '🎙 模式: 按住说话' : '🗣 模式: 自由对话';
+      pttModeBtn.className = pttMode ? 'active' : '';
+      pttBar.classList.toggle('show', pttMode);
+      if (pttMode && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'audio_end' }));
+      }
+      reportPhoneStatus();
+    };
+    ttsBtn.onclick = () => {
+      localTtsOn = !localTtsOn;
+      ttsBtn.textContent = localTtsOn ? '🔊 朗读: 开' : '🔇 朗读: 关';
+      ttsBtn.className = localTtsOn ? 'active' : '';
+      if (!localTtsOn) cancelLocalSpeech();
+    };
+
+    const startPttHold = (e) => {
+      e.preventDefault();
+      if (!connected || !pttMode) return;
+      pttHolding = true;
+      pttHoldBtn.classList.add('holding');
+      pttHoldBtn.textContent = '🟢 正在录音... 松开发送';
+    };
+    const endPttHold = (e) => {
+      e.preventDefault();
+      if (!pttHolding) return;
+      pttHolding = false;
+      pttHoldBtn.classList.remove('holding');
+      pttHoldBtn.textContent = '🎙 按住说话（松开结束）';
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'audio_end' }));
+      }
+    };
+    pttHoldBtn.addEventListener('pointerdown', startPttHold);
+    pttHoldBtn.addEventListener('pointerup', endPttHold);
+    pttHoldBtn.addEventListener('pointercancel', endPttHold);
+    pttHoldBtn.addEventListener('pointerleave', endPttHold);
+
+    torchBtn.onclick = () => setTorch(!torchOn);
+    zoomBtn.onclick = () => {
+      if (!zoomSupported) return;
+      const steps = [1.0, 2.0, 3.0].filter((z) => z <= zoomMax + 0.05);
+      if (steps.length <= 1) return;
+      const next = steps.find((z) => z > currentZoom + 0.2) || steps[0];
+      setZoom(next);
+    };
+    flipBtn.onclick = async () => {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      if (mediaStream) await startCamera();
+    };
+
+    sendBrainBtn.onclick = async () => {
+      const text = cmdInput.value.trim();
+      if (!text) return;
+      cmdInput.value = '';
+      let capturePath = null;
+      if (preview.videoWidth) {
+        capturePath = await captureHD('dispatch');
+      }
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'dispatch', summary: text.slice(0, 48), user_request: text, capture_path: capturePath }));
+      } else {
+        const res = await fetch('/api/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ summary: text.slice(0, 48), user_request: text, capture_path: capturePath })
+        });
+        const data = await res.json();
+        addLog('system', `已提交工单 (#${data.id}) 给 Antigravity 大脑`);
+      }
+    };
+    cmdInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendBrainBtn.click();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "lab_live": {
+      "command": "<PATH_TO_REPO>/lab-live-mcp/.venv/Scripts/lab-live-mcp.exe",
+      "args": [],
+      "env": {
+        "GEMINI_LIVE_MODEL": "gemini-4-live"
+      }
+    },
+    "serial_monitor": {
+      "command": "<PATH_TO_REPO>/serial-monitor-mcp/.venv/Scripts/serial-monitor-mcp.exe",
+      "args": [],
+      "env": {
+        "LAB_LIVE_BRIDGE_URL": "https://127.0.0.1:8765"
+      }
+    }
+  }
+}
